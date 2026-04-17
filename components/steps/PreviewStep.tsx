@@ -233,7 +233,11 @@ export default function PreviewStep({
 
       {/* ATS tip */}
       <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-xl p-4 text-sm text-emerald-300 no-print">
-        <span className="font-semibold">💡 How to save as PDF:</span> Click <strong>Download PDF (ATS-ready)</strong> → in the print dialog set <strong>Destination</strong> to <strong className="text-violet-400">Save as PDF</strong> → click Save. This creates a real text-based PDF that ATS systems can read perfectly.
+        <span className="font-semibold">💡 How to save as PDF:</span> Click{" "}
+        <strong>Download PDF (ATS-ready)</strong> → in the print dialog set{" "}
+        <strong>Destination</strong> to{" "}
+        <strong className="text-violet-400">Save as PDF</strong> → click Save.
+        This creates a real text-based PDF that ATS systems can read perfectly.
       </div>
 
       {/* Print-only full-size resume — hidden on screen, shown only when printing */}

@@ -73,7 +73,11 @@ function Field({
   );
 }
 
-export default function EditStep({ resume, onComplete, onBack }: EditStepProps) {
+export default function EditStep({
+  resume,
+  onComplete,
+  onBack,
+}: EditStepProps) {
   const [data, setData] = useState<ResumeData>({ ...resume });
 
   const setField = <K extends keyof ResumeData>(key: K, value: ResumeData[K]) =>

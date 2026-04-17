@@ -59,13 +59,7 @@ export default function ResumeTemplate({
             marginTop: "8px",
           }}
         >
-          {[
-            data.email,
-            data.phone,
-            data.location,
-            data.linkedin,
-            data.website,
-          ]
+          {[data.email, data.phone, data.location, data.linkedin, data.website]
             .filter(Boolean)
             .map((item, i, arr) => (
               <span key={i} style={{ display: "inline" }}>
@@ -82,7 +76,11 @@ export default function ResumeTemplate({
       <div style={{ padding: "20px 48px 32px" }}>
         {/* Summary */}
         {data.summary && (
-          <Section title="Professional Summary" accent={ACCENT} accentLight={ACCENT_LIGHT}>
+          <Section
+            title="Professional Summary"
+            accent={ACCENT}
+            accentLight={ACCENT_LIGHT}
+          >
             <p
               style={{
                 margin: 0,
@@ -99,7 +97,11 @@ export default function ResumeTemplate({
 
         {/* Skills */}
         {data.skills?.length > 0 && (
-          <Section title="Core Technical Skills" accent={ACCENT} accentLight={ACCENT_LIGHT}>
+          <Section
+            title="Core Technical Skills"
+            accent={ACCENT}
+            accentLight={ACCENT_LIGHT}
+          >
             <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
               {data.skills.filter(Boolean).map((skill, i) => (
                 <span
@@ -125,11 +127,17 @@ export default function ResumeTemplate({
 
         {/* Experience */}
         {data.experience?.length > 0 && (
-          <Section title="Professional Experience" accent={ACCENT} accentLight={ACCENT_LIGHT}>
+          <Section
+            title="Professional Experience"
+            accent={ACCENT}
+            accentLight={ACCENT_LIGHT}
+          >
             {data.experience.map((exp, idx) => (
               <div
                 key={exp.id}
-                style={{ marginBottom: idx < data.experience.length - 1 ? "12px" : 0 }}
+                style={{
+                  marginBottom: idx < data.experience.length - 1 ? "12px" : 0,
+                }}
               >
                 {/* Title + dates */}
                 <div
@@ -176,7 +184,9 @@ export default function ResumeTemplate({
                 </div>
                 {/* Bullets */}
                 {exp.bullets?.filter(Boolean).length > 0 && (
-                  <ul style={{ margin: 0, paddingLeft: "18px", color: "#2a2a2a" }}>
+                  <ul
+                    style={{ margin: 0, paddingLeft: "18px", color: "#2a2a2a" }}
+                  >
                     {exp.bullets.filter(Boolean).map((b, i) => (
                       <li
                         key={i}
@@ -202,7 +212,9 @@ export default function ResumeTemplate({
             {data.education.map((edu, idx) => (
               <div
                 key={edu.id}
-                style={{ marginBottom: idx < data.education.length - 1 ? "12px" : 0 }}
+                style={{
+                  marginBottom: idx < data.education.length - 1 ? "12px" : 0,
+                }}
               >
                 <div
                   style={{
@@ -245,7 +257,13 @@ export default function ResumeTemplate({
                   {edu.institution}
                 </div>
                 {edu.gpa && (
-                  <div style={{ fontSize: "9.5px", color: "#555", marginTop: "2px" }}>
+                  <div
+                    style={{
+                      fontSize: "9.5px",
+                      color: "#555",
+                      marginTop: "2px",
+                    }}
+                  >
                     GPA: {edu.gpa}
                   </div>
                 )}
@@ -256,11 +274,18 @@ export default function ResumeTemplate({
 
         {/* Certifications */}
         {data.certifications?.length > 0 && (
-          <Section title="Certifications" accent={ACCENT} accentLight={ACCENT_LIGHT}>
+          <Section
+            title="Certifications"
+            accent={ACCENT}
+            accentLight={ACCENT_LIGHT}
+          >
             {data.certifications.map((cert, idx) => (
               <div
                 key={cert.id}
-                style={{ marginBottom: idx < data.certifications.length - 1 ? "8px" : 0 }}
+                style={{
+                  marginBottom:
+                    idx < data.certifications.length - 1 ? "8px" : 0,
+                }}
               >
                 <div
                   style={{
@@ -279,7 +304,13 @@ export default function ResumeTemplate({
                   >
                     {cert.name}
                   </span>
-                  <span style={{ fontSize: "9.5px", color: "#555", fontStyle: "italic" }}>
+                  <span
+                    style={{
+                      fontSize: "9.5px",
+                      color: "#555",
+                      fontStyle: "italic",
+                    }}
+                  >
                     {cert.date}
                   </span>
                 </div>

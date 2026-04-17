@@ -77,7 +77,7 @@ export default function UploadStep({ onComplete, initialJobDescription = "" }: U
       <div className="text-center">
         <h2 className="text-3xl font-bold text-white mb-2">Upload Your CV</h2>
         <p className="text-slate-400">
-          Upload your existing CV and paste the job description you're
+          Upload your existing CV and paste the job description you&apos;re
           targeting.
         </p>
       </div>

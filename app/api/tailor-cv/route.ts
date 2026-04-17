@@ -16,7 +16,7 @@ const GROQ_MODEL = process.env.GROQ_MODEL || "llama-3.1-8b-instant";
  */
 const WORD_BOUNDARY_RE = new RegExp(
   `([a-z])(university|college|institute|school|limited|technologies|technology|solutions|services|systems|consulting|consultancy|management|engineering|sciences|research|software|networks|analytics|digital|healthcare|international|national|global|foundation|capital|ventures|media)`,
-  "gi"
+  "gi",
 );
 
 function fixSpacing(s: unknown): string {
@@ -73,7 +73,10 @@ function extractProperNouns(cvText: string): string[] {
  * restore the exact protected version — UNLESS that protected name is itself
  * an all-caps merged artifact (in which case let fixSpacing handle it).
  */
-function restoreFromProtected(value: unknown, protectedNames: string[]): string {
+function restoreFromProtected(
+  value: unknown,
+  protectedNames: string[],
+): string {
   const s = typeof value === "string" ? value.trim() : "";
   if (!s) return s;
   const key = s.replace(/\s+/g, "").toLowerCase();
@@ -95,38 +98,70 @@ function restoreFromProtected(value: unknown, protectedNames: string[]): string 
 async function cleanBrokenNames(
   cvText: string,
   groq: InstanceType<typeof Groq>,
-  model: string
+  model: string,
 ): Promise<Map<string, string>> {
   // Collect unique ALL-CAPS-nospace tokens longer than 4 chars
-  const SKIP = new Set(["SKILLS","EDUCATION","EXPERIENCE","SUMMARY","PROFILE",
-    "WORK","CAREER","OBJECTIVE","AWARDS","LANGUAGES","HOBBIES","PROJECTS",
-    "CERTIFICATIONS","REFERENCES","CONTACT","EMAIL","PHONE","ADDRESS",
-    "HTML","JSON","REST","HTTP","JDBC","GRPC","SOAP","YAML","SCRUM","LINUX"
+  const SKIP = new Set([
+    "SKILLS",
+    "EDUCATION",
+    "EXPERIENCE",
+    "SUMMARY",
+    "PROFILE",
+    "WORK",
+    "CAREER",
+    "OBJECTIVE",
+    "AWARDS",
+    "LANGUAGES",
+    "HOBBIES",
+    "PROJECTS",
+    "CERTIFICATIONS",
+    "REFERENCES",
+    "CONTACT",
+    "EMAIL",
+    "PHONE",
+    "ADDRESS",
+    "HTML",
+    "JSON",
+    "REST",
+    "HTTP",
+    "JDBC",
+    "GRPC",
+    "SOAP",
+    "YAML",
+    "SCRUM",
+    "LINUX",
   ]);
-  const tokens = [...new Set(
-    (cvText.match(/\b[A-Z]{5,}\b/g) || [])
-      .filter(t => !SKIP.has(t))
-  )];
+  const tokens = [
+    ...new Set(
+      (cvText.match(/\b[A-Z]{5,}\b/g) || []).filter((t) => !SKIP.has(t)),
+    ),
+  ];
   if (tokens.length === 0) return new Map();
 
   // Snip ~200 chars around each token for context
-  const contexts = tokens.map(tok => {
-    const idx = cvText.indexOf(tok);
-    const snippet = cvText.slice(Math.max(0, idx - 80), idx + tok.length + 80)
-      .replace(/\n+/g, " ");
-    return `"${tok}" — context: ...${snippet}...`;
-  }).join("\n");
+  const contexts = tokens
+    .map((tok) => {
+      const idx = cvText.indexOf(tok);
+      const snippet = cvText
+        .slice(Math.max(0, idx - 80), idx + tok.length + 80)
+        .replace(/\n+/g, " ");
+      return `"${tok}" — context: ...${snippet}...`;
+    })
+    .join("\n");
 
   try {
     const resp = await groq.chat.completions.create({
       model,
-      messages: [{
-        role: "system",
-        content: `You are fixing PDF text-extraction errors in a resume. All-caps merged strings are company or institution names where spaces and casing were lost. Use the surrounding context to reconstruct the correct name. Return ONLY a JSON object mapping each broken token to its corrected form. Example: {"INDPROAB": "IndPro Ab", "CALCUTTAUNIVERSITYB": "Calcutta University"}`
-      }, {
-        role: "user",
-        content: `Fix these broken names from a resume:\n${contexts}\nReturn JSON only:`
-      }],
+      messages: [
+        {
+          role: "system",
+          content: `You are fixing PDF text-extraction errors in a resume. All-caps merged strings are company or institution names where spaces and casing were lost. Use the surrounding context to reconstruct the correct name. Return ONLY a JSON object mapping each broken token to its corrected form. Example: {"INDPROAB": "IndPro Ab", "CALCUTTAUNIVERSITYB": "Calcutta University"}`,
+        },
+        {
+          role: "user",
+          content: `Fix these broken names from a resume:\n${contexts}\nReturn JSON only:`,
+        },
+      ],
       temperature: 0.1,
       max_tokens: 300,
       response_format: { type: "json_object" },
@@ -161,10 +196,15 @@ JSON structure:
 {"name":"","email":"","phone":"","location":"","linkedin":"","website":"","summary":"","skills":[],"experience":[{"id":"e1","company":"","title":"","startDate":"Mon YYYY","endDate":"Mon YYYY","bullets":[]}],"education":[{"id":"ed1","institution":"","degree":"","field":"","graduationDate":"Mon YYYY","gpa":""}],"certifications":[{"id":"c1","name":"","issuer":"","date":"Mon YYYY"}]}`;
 }
 
-function buildPrompt(cvText: string, jobDescription: string, properNouns: string[]): string {
-  const protectedNames = properNouns.length > 0
-    ? `\nPROTECTED NAMES — copy these character-for-character into the JSON, do not alter spacing or capitalisation:\n${properNouns.map(n => `  "${n}"`).join("\n")}\n`
-    : "";
+function buildPrompt(
+  cvText: string,
+  jobDescription: string,
+  properNouns: string[],
+): string {
+  const protectedNames =
+    properNouns.length > 0
+      ? `\nPROTECTED NAMES — copy these character-for-character into the JSON, do not alter spacing or capitalisation:\n${properNouns.map((n) => `  "${n}"`).join("\n")}\n`
+      : "";
   return `CV:\n${cvText}\n\nJOB DESCRIPTION:\n${jobDescription}\n${protectedNames}\nReturn the tailored resume as JSON:`;
 }
 
@@ -175,7 +215,7 @@ function buildPrompt(cvText: string, jobDescription: string, properNouns: string
  */
 function ollamaStreamRequest(
   url: string,
-  body: string
+  body: string,
 ): Promise<{ status: number; text: string }> {
   return new Promise((resolve, reject) => {
     const parsed = new URL(url);
@@ -201,7 +241,7 @@ function ollamaStreamRequest(
             resolve({
               status: res.statusCode ?? 500,
               text: Buffer.concat(errChunks).toString("utf-8"),
-            })
+            }),
           );
           return;
         }
@@ -218,7 +258,9 @@ function ollamaStreamRequest(
             try {
               const obj = JSON.parse(line);
               if (obj.response) assembled += obj.response;
-            } catch { /* skip malformed lines */ }
+            } catch {
+              /* skip malformed lines */
+            }
           }
         });
 
@@ -227,13 +269,15 @@ function ollamaStreamRequest(
             try {
               const obj = JSON.parse(leftover);
               if (obj.response) assembled += obj.response;
-            } catch { /* ignore */ }
+            } catch {
+              /* ignore */
+            }
           }
           resolve({ status: 200, text: assembled });
         });
 
         res.on("error", reject);
-      }
+      },
     );
 
     // 5-min idle timeout per chunk — covers slow prefill on large models
@@ -274,7 +318,7 @@ export async function POST(req: NextRequest) {
     const prompt = buildPrompt(
       cleanedCvText.slice(0, 5500),
       jobDescription.slice(0, 1200),
-      properNouns
+      properNouns,
     );
 
     let rawText = "";
@@ -295,7 +339,8 @@ export async function POST(req: NextRequest) {
         });
         rawText = completion.choices[0]?.message?.content || "";
       } catch (groqErr) {
-        const msg = groqErr instanceof Error ? groqErr.message : String(groqErr);
+        const msg =
+          groqErr instanceof Error ? groqErr.message : String(groqErr);
         console.error("Groq error:", msg);
         return NextResponse.json(
           { error: `Groq API error: ${msg}` },
@@ -314,12 +359,18 @@ export async function POST(req: NextRequest) {
 
       let result: { status: number; text: string };
       try {
-        result = await ollamaStreamRequest(`${OLLAMA_URL}/api/generate`, requestBody);
+        result = await ollamaStreamRequest(
+          `${OLLAMA_URL}/api/generate`,
+          requestBody,
+        );
       } catch (connErr) {
-        const msg = connErr instanceof Error ? connErr.message : String(connErr);
+        const msg =
+          connErr instanceof Error ? connErr.message : String(connErr);
         console.error("Ollama connection error:", msg);
         return NextResponse.json(
-          { error: `Ollama timed out or failed: ${msg}. For reliable results set GROQ_API_KEY in .env.local` },
+          {
+            error: `Ollama timed out or failed: ${msg}. For reliable results set GROQ_API_KEY in .env.local`,
+          },
           { status: 502 },
         );
       }
@@ -327,7 +378,9 @@ export async function POST(req: NextRequest) {
       if (result.status !== 200) {
         console.error("Ollama error:", result.text);
         return NextResponse.json(
-          { error: `Ollama returned ${result.status}. Is Ollama running? Run: ollama serve` },
+          {
+            error: `Ollama returned ${result.status}. Is Ollama running? Run: ollama serve`,
+          },
           { status: 502 },
         );
       }
@@ -354,21 +407,24 @@ export async function POST(req: NextRequest) {
     const experience = (resumeData.experience || []).map(
       (e: Record<string, unknown>, i: number) => ({
         ...e,
-        id:      e.id || `exp_${i}`,
+        id: e.id || `exp_${i}`,
         company: restoreFromProtected(e.company, properNouns),
-        title:   fixSpacing(e.title),
-        bullets: (e.bullets as string[] || []).map(fixSpacing),
+        title: fixSpacing(e.title),
+        bullets: ((e.bullets as string[]) || []).map(fixSpacing),
       }),
     );
 
     // Deduplicate experience entries — same company+title (case-insensitive) → keep first, merge bullets
-    const expSeen = new Map<string, typeof experience[0]>();
+    const expSeen = new Map<string, (typeof experience)[0]>();
     for (const entry of experience) {
       const key = `${String(entry.company).toLowerCase()}|${String(entry.title).toLowerCase()}`;
       if (expSeen.has(key)) {
         // Merge bullets from duplicate into the original, drop dupes
         const existing = expSeen.get(key)!;
-        const merged = [...(existing.bullets as string[]), ...(entry.bullets as string[])];
+        const merged = [
+          ...(existing.bullets as string[]),
+          ...(entry.bullets as string[]),
+        ];
         existing.bullets = [...new Set(merged)];
       } else {
         expSeen.set(key, entry);
@@ -377,23 +433,23 @@ export async function POST(req: NextRequest) {
 
     const withIds = {
       ...resumeData,
-      name:     fixSpacing(resumeData.name),
+      name: fixSpacing(resumeData.name),
       location: fixSpacing(resumeData.location),
       experience: [...expSeen.values()],
       education: (resumeData.education || []).map(
         (e: Record<string, unknown>, i: number) => ({
           ...e,
-          id:          e.id || `edu_${i}`,
+          id: e.id || `edu_${i}`,
           institution: restoreFromProtected(e.institution, properNouns),
-          degree:      fixSpacing(e.degree),
-          field:       fixSpacing(e.field),
+          degree: fixSpacing(e.degree),
+          field: fixSpacing(e.field),
         }),
       ),
       certifications: (resumeData.certifications || []).map(
         (e: Record<string, unknown>, i: number) => ({
           ...e,
-          id:     e.id || `cert_${i}`,
-          name:   fixSpacing(e.name),
+          id: e.id || `cert_${i}`,
+          name: fixSpacing(e.name),
           issuer: restoreFromProtected(e.issuer, properNouns),
         }),
       ),

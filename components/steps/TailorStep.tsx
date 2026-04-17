@@ -90,30 +90,66 @@ export default function TailorStep({
           <AlertCircle className="w-8 h-8 text-red-400" />
         </div>
         <div>
-          <h2 className="text-2xl font-bold text-white mb-2">Tailoring Failed</h2>
+          <h2 className="text-2xl font-bold text-white mb-2">
+            Tailoring Failed
+          </h2>
           <p className="text-slate-400 text-sm leading-relaxed">{error}</p>
         </div>
 
         {/* Recommended fix: Groq */}
         <div className="p-4 bg-violet-500/10 border border-violet-500/40 rounded-xl text-left text-sm space-y-3">
-          <p className="font-semibold text-violet-300 text-base">⚡ Recommended fix — use Groq (free, 2-5 seconds)</p>
+          <p className="font-semibold text-violet-300 text-base">
+            ⚡ Recommended fix — use Groq (free, 2-5 seconds)
+          </p>
           <ol className="space-y-2 text-slate-300 list-decimal list-inside">
-            <li>Go to <a href="https://console.groq.com" target="_blank" className="text-violet-400 underline">console.groq.com</a> and sign up free</li>
+            <li>
+              Go to{" "}
+              <a
+                href="https://console.groq.com"
+                target="_blank"
+                className="text-violet-400 underline"
+              >
+                console.groq.com
+              </a>{" "}
+              and sign up free
+            </li>
             <li>Create an API key (takes 30 seconds)</li>
             <li>
               Run in your terminal:
-              <pre className="mt-1 bg-slate-900 rounded p-2 text-xs text-violet-300 overflow-auto">{"echo 'GROQ_API_KEY=paste_key_here' > /Users/moumitasen/Resume/cv-tailor/.env.local"}</pre>
+              <pre className="mt-1 bg-slate-900 rounded p-2 text-xs text-violet-300 overflow-auto">
+                {
+                  "echo 'GROQ_API_KEY=paste_key_here' > /Users/moumitasen/Resume/cv-tailor/.env.local"
+                }
+              </pre>
             </li>
-            <li>Restart the dev server: <code className="bg-slate-900 px-1 rounded text-violet-300">npm run dev</code></li>
+            <li>
+              Restart the dev server:{" "}
+              <code className="bg-slate-900 px-1 rounded text-violet-300">
+                npm run dev
+              </code>
+            </li>
           </ol>
         </div>
 
         {/* Ollama fallback info */}
         <div className="p-4 bg-slate-900 rounded-xl text-left text-sm text-slate-500 border border-slate-800">
-          <p className="font-semibold text-slate-400 mb-2">Or keep using Ollama (slow on MacBook Air):</p>
+          <p className="font-semibold text-slate-400 mb-2">
+            Or keep using Ollama (slow on MacBook Air):
+          </p>
           <ul className="space-y-1 list-disc list-inside">
-            <li>Run <code className="text-violet-300 bg-slate-800 px-1 rounded">ollama serve</code></li>
-            <li>Use <code className="text-violet-300 bg-slate-800 px-1 rounded">ollama pull llama3.2:1b</code> (smallest/fastest)</li>
+            <li>
+              Run{" "}
+              <code className="text-violet-300 bg-slate-800 px-1 rounded">
+                ollama serve
+              </code>
+            </li>
+            <li>
+              Use{" "}
+              <code className="text-violet-300 bg-slate-800 px-1 rounded">
+                ollama pull llama3.2:1b
+              </code>{" "}
+              (smallest/fastest)
+            </li>
           </ul>
         </div>
         <div className="flex gap-3 justify-center">
@@ -124,7 +160,10 @@ export default function TailorStep({
             ← Back
           </button>
           <button
-            onClick={() => { setRetrying(true); runTailor(); }}
+            onClick={() => {
+              setRetrying(true);
+              runTailor();
+            }}
             disabled={retrying}
             className="px-6 py-3 bg-violet-600 hover:bg-violet-500 disabled:opacity-50 rounded-xl font-semibold text-white transition-colors"
           >
