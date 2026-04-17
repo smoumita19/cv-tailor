@@ -46,13 +46,23 @@ body {
     margin: 0;
     padding: 0;
     background: white;
+    /* Force background colors & images to print */
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    color-adjust: exact !important;
+  }
+  /* Force all elements to preserve their colors */
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
   /* zoom shrinks the layout box (unlike transform:scale which doesn't) so content fits 1 page */
   .print-only > div {
     zoom: 0.78;
   }
+  /* Remove browser header/footer (URL, date, page numbers) */
   @page {
     size: A4;
-    margin: 0;
+    margin: 0mm;
   }
 }
