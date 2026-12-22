@@ -1,49 +1,81 @@
 "use client";
 
 import { useState } from "react";
+import { Library as LibraryIcon, Sparkles } from "lucide-react";
+import Library from "@/components/Library";
 import Stepper from "@/components/Stepper";
-import UploadStep from "@/components/steps/UploadStep";
+import UploadStep, { type ParsedCv } from "@/components/steps/UploadStep";
 import TailorStep from "@/components/steps/TailorStep";
 import EditStep from "@/components/steps/EditStep";
 import PreviewStep from "@/components/steps/PreviewStep";
-import { ResumeData, WizardStep } from "@/lib/types";
-import { Sparkles } from "lucide-react";
+import type { ResumeData, TailorResult, WizardStep } from "@/lib/types";
+import { saveEntry, useLibrary, type TailoredEntry } from "@/lib/library";
 
 export default function Home() {
   const [step, setStep] = useState<WizardStep>(1);
-  const [cvText, setCvText] = useState("");
+  const [parsed, setParsed] = useState<ParsedCv | null>(null);
   const [jobDescription, setJobDescription] = useState("");
-  const [tailoredResume, setTailoredResume] = useState<ResumeData | null>(null);
-  const [editedResume, setEditedResume] = useState<ResumeData | null>(null);
+  const [tailored, setTailored] = useState<TailorResult | null>(null);
+  const [edited, setEdited] = useState<ResumeData | null>(null);
+  const [templateId, setTemplateId] = useState("original");
+  const [view, setView] = useState<"wizard" | "library">("wizard");
+  /** Library id of the CV on screen, once saved; null = not saved yet. */
+  const [savedId, setSavedId] = useState<string | null>(null);
+  const [unsaved, setUnsaved] = useState(true);
+  const libraryCount = useLibrary().length;
 
-  const handleUploadComplete = (cv: string, jd: string) => {
-    setCvText(cv);
-    setJobDescription(jd);
-    setStep(2);
-  };
-
-  const handleTailorComplete = (resume: ResumeData) => {
-    setTailoredResume(resume);
-    setEditedResume(null); // clear any stale edit when re-tailoring
-    setStep(3);
-  };
-
-  const handleEditComplete = (resume: ResumeData) => {
-    setEditedResume(resume);
-    setStep(4);
-  };
-
-  const handleRestart = () => {
+  const restart = () => {
     setStep(1);
-    setCvText("");
+    setParsed(null);
     setJobDescription("");
-    setTailoredResume(null);
-    setEditedResume(null);
+    setTailored(null);
+    setEdited(null);
+    setTemplateId("original");
+    setSavedId(null);
+    setUnsaved(true);
+  };
+
+  const saveTailored = () => {
+    if (!parsed || !tailored || !edited) return;
+    const id = saveEntry<TailoredEntry>({
+      kind: "tailored",
+      id: savedId ?? undefined,
+      fileName: parsed.fileName,
+      source: parsed.source,
+      originalResume: parsed.resume,
+      style: parsed.style,
+      templateId,
+      jobDescription,
+      job: tailored.job,
+      keywords: tailored.keywords,
+      changes: tailored.changes,
+      suggestions: tailored.suggestions,
+      resume: edited,
+    });
+    setSavedId(id);
+    setUnsaved(false);
+  };
+
+  const openTailored = (e: TailoredEntry) => {
+    setParsed({ fileName: e.fileName, resume: e.originalResume, style: e.style, source: e.source });
+    setJobDescription(e.jobDescription);
+    setTailored({
+      job: e.job,
+      keywords: e.keywords,
+      changes: e.changes,
+      suggestions: e.suggestions,
+      resume: e.resume,
+    });
+    setEdited(e.resume);
+    setTemplateId(e.templateId);
+    setSavedId(e.id);
+    setUnsaved(false);
+    setStep(4);
+    setView("wizard");
   };
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
-      {/* Hero header */}
       <header className="border-b border-slate-800/60 bg-slate-950/80 backdrop-blur-sm sticky top-0 z-20 no-print">
         <div className="max-w-5xl mx-auto px-6 py-4 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
@@ -54,51 +86,107 @@ export default function Home() {
               CV Tailor
             </span>
           </div>
-          <span className="text-slate-500 text-xs hidden sm:block">
-            Powered by Ollama • Runs locally
-          </span>
+          <div className="flex items-center gap-4">
+            <span className="text-slate-500 text-xs hidden sm:block">
+              Powered by Claude Code
+            </span>
+            <button
+              type="button"
+              onClick={() => setView((v) => (v === "library" ? "wizard" : "library"))}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-700 hover:border-slate-500 text-sm text-slate-300 hover:text-white transition-colors"
+            >
+              <LibraryIcon className="w-4 h-4" /> My CVs
+              {libraryCount > 0 && (
+                <span className="text-xs bg-slate-800 rounded px-1.5 tabular-nums">{libraryCount}</span>
+              )}
+            </button>
+          </div>
         </div>
       </header>
 
       <main className="max-w-5xl mx-auto px-6 py-10">
-        {/* Stepper — hidden on step 4 preview */}
+        {view === "library" && (
+          <Library
+            onClose={() => setView("wizard")}
+            onOpenTailored={openTailored}
+            onUseOriginal={(e) => {
+              restart();
+              setParsed({ fileName: e.fileName, resume: e.resume, style: e.style, source: e.source });
+              setView("wizard");
+            }}
+          />
+        )}
+
+        {view === "wizard" && (
+        <>
         {step !== 4 && (
-          <div className="mb-12">
+          <div className="mb-12 no-print">
             <Stepper currentStep={step} />
           </div>
         )}
 
-        {/* Step panels */}
         {step === 1 && (
           <UploadStep
-            onComplete={handleUploadComplete}
+            initialParsed={parsed}
             initialJobDescription={jobDescription}
+            onComplete={(cv, jd) => {
+              setParsed(cv);
+              setJobDescription(jd);
+              setStep(2);
+            }}
           />
         )}
 
-        {step === 2 && cvText && (
+        {step === 2 && parsed && (
           <TailorStep
-            cvText={cvText}
+            resume={parsed.resume}
             jobDescription={jobDescription}
-            onComplete={handleTailorComplete}
             onBack={() => setStep(1)}
+            onComplete={(result) => {
+              setTailored(result);
+              setEdited(null); // drop stale edits when re-tailoring
+              setSavedId(null); // a new tailoring is a new library entry
+              setUnsaved(true);
+              setStep(3);
+            }}
           />
         )}
 
-        {step === 3 && tailoredResume && (
+        {step === 3 && tailored && (
           <EditStep
-            resume={editedResume ?? tailoredResume}
-            onComplete={handleEditComplete}
-            onBack={() => setStep(2)}
+            resume={edited ?? tailored.resume}
+            originalResume={parsed?.resume ?? tailored.resume}
+            keywords={tailored.keywords}
+            changes={tailored.changes}
+            suggestions={tailored.suggestions}
+            onBack={() => setStep(1)}
+            onComplete={(resume) => {
+              setEdited(resume);
+              setUnsaved(true);
+              setStep(4);
+            }}
           />
         )}
 
-        {step === 4 && editedResume && (
+        {step === 4 && parsed && edited && tailored && (
           <PreviewStep
-            resume={editedResume}
-            onRestart={handleRestart}
+            resume={edited}
+            originalResume={parsed.resume}
+            keywords={tailored.keywords}
+            originalStyle={parsed.style}
+            source={parsed.source}
+            templateId={templateId}
+            onTemplateChange={(id) => {
+              setTemplateId(id);
+              setUnsaved(true);
+            }}
+            saved={savedId !== null && !unsaved}
+            onSave={saveTailored}
             onBack={() => setStep(3)}
+            onRestart={restart}
           />
+        )}
+        </>
         )}
       </main>
     </div>

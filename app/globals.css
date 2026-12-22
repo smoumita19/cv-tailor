@@ -42,27 +42,24 @@ body {
   .print-only {
     display: block !important;
   }
+  html,
   body {
     margin: 0;
     padding: 0;
-    background: white;
-    /* Force background colors & images to print */
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
-    color-adjust: exact !important;
+    background: white !important;
   }
-  /* Force all elements to preserve their colors */
+  /* Keep header bands / sidebar fills when printing */
   * {
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
-  /* zoom shrinks the layout box (unlike transform:scale which doesn't) so content fits 1 page */
-  .print-only > div {
-    zoom: 0.78;
-  }
-  /* Remove browser header/footer (URL, date, page numbers) */
+  /* Real-size text; long CVs flow onto further pages. The first page has no
+     top margin so a coloured header band can reach the edge. */
   @page {
     size: A4;
-    margin: 0mm;
+    margin: 12mm 0;
+  }
+  @page :first {
+    margin-top: 0;
   }
 }

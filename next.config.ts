@@ -1,8 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // Keep pdf-parse and mammoth running as native Node.js modules (Next.js 15+)
-  serverExternalPackages: ["pdf-parse", "mammoth"],
+  // mammoth is a CommonJS Node package; load it natively instead of bundling.
+  serverExternalPackages: ["mammoth"],
 };
 
 export default nextConfig;

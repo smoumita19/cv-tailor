@@ -1,110 +1,79 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { NextRequest, NextResponse } from "next/server";
+import { ParseResultSchema } from "@/lib/schema";
+import { runClaude } from "@/lib/server/claude";
+import { badRequest, errorResponse } from "@/lib/server/http";
+import { buildParsePrompt, PARSE_SYSTEM_PROMPT } from "@/lib/server/prompts";
+import { ensureUniqueIds } from "@/lib/resume";
+import { sanitizeStyle } from "@/lib/style";
+
+export const maxDuration = 600;
+
+const MAX_BYTES = 10 * 1024 * 1024;
+const DOCX_MIME =
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
 /**
- * Fix common PDF text-extraction artifacts where spaces between words are lost.
+ * Reads an uploaded CV and returns its structured content plus a description
+ * of its visual style, so the tailored version can look like the original.
+ *
+ * PDF: Claude opens the file itself (it sees the rendered pages, so layout,
+ *      colours and fonts can be detected, and there are no text-extraction
+ *      artefacts). The file lives in a private temp dir that is deleted after.
+ * DOCX: converted to HTML with mammoth; Claude infers structure from that.
  */
-function normalizePdfText(raw: string): string {
-  // Only multi-character institutional/company words — NO short prepositions ("in","at","of")
-  // Short words cause false splits inside all-caps names like INDPROAB → "IN DPROAB"
-  const WORD_STARTS = [
-    "university",
-    "college",
-    "institute",
-    "school",
-    "academy",
-    "foundation",
-    "limited",
-    "private",
-    "group",
-    "global",
-    "international",
-    "national",
-    "technologies",
-    "technology",
-    "solutions",
-    "services",
-    "systems",
-    "consulting",
-    "consultancy",
-    "management",
-    "engineering",
-    "sciences",
-    "research",
-    "laboratory",
-    "finance",
-    "capital",
-    "ventures",
-    "software",
-    "networks",
-    "analytics",
-    "digital",
-    "media",
-    "healthcare",
-  ];
-  const wordPattern = new RegExp(`([a-z])(${WORD_STARTS.join("|")})`, "gi");
-
-  return (
-    raw
-      // Insert space between lowercase→UpperCase ("AcmeCorp" → "Acme Corp")
-      .replace(/([a-z])([A-Z])/g, "$1 $2")
-      // Insert space between ALLCAPS→TitleCase ("BBCNews" → "BBC News")
-      .replace(/([A-Z]{2,})([A-Z][a-z])/g, "$1 $2")
-      // Insert space between digit and letter joins
-      .replace(/(\d)([A-Za-z])/g, "$1 $2")
-      .replace(/([A-Za-z])(\d)/g, "$1 $2")
-      // Split on known word boundaries ONLY after a lowercase letter
-      // This prevents "university" from firing inside all-caps strings
-      .replace(wordPattern, (match, before, word) => `${before} ${word}`)
-      // Collapse runs of spaces/tabs
-      .replace(/[ \t]{2,}/g, " ")
-      // Trim each line
-      .split("\n")
-      .map((l) => l.trim())
-      .join("\n")
-  );
-}
-
 export async function POST(req: NextRequest) {
+  let workDir: string | null = null;
   try {
-    const formData = await req.formData();
-    const file = formData.get("file") as File;
+    const form = await req.formData();
+    const file = form.get("file");
+    if (!(file instanceof File)) return badRequest("No file provided.");
+    if (file.size > MAX_BYTES) return badRequest("File is larger than 10 MB.");
 
-    if (!file) {
-      return NextResponse.json({ error: "No file provided" }, { status: 400 });
+    const name = file.name.toLowerCase();
+    const isPdf = file.type === "application/pdf" || name.endsWith(".pdf");
+    const isDocx = file.type === DOCX_MIME || name.endsWith(".docx");
+    if (!isPdf && !isDocx) {
+      return badRequest("Unsupported file type. Please upload a PDF or DOCX.");
     }
 
     const buffer = Buffer.from(await file.arrayBuffer());
-    const mime = file.type;
-    let text = "";
+    let result;
 
-    if (mime === "application/pdf" || file.name.endsWith(".pdf")) {
-      // Use require to handle CJS module correctly
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const pdfParse = require("pdf-parse");
-      const data = await pdfParse(buffer);
-      text = data.text;
-    } else if (
-      mime ===
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
-      file.name.endsWith(".docx")
-    ) {
-      const mammoth = await import("mammoth");
-      const result = await mammoth.extractRawText({ buffer });
-      text = result.value;
+    if (isPdf) {
+      workDir = await mkdtemp(path.join(tmpdir(), "cv-tailor-"));
+      const pdfPath = path.join(workDir, "cv.pdf");
+      await writeFile(pdfPath, buffer);
+      result = await runClaude({
+        systemPrompt: PARSE_SYSTEM_PROMPT,
+        prompt: buildParsePrompt({ pdfPath }),
+        schema: ParseResultSchema,
+        cwd: workDir,
+        tools: ["Read"],
+        signal: req.signal,
+      });
     } else {
-      return NextResponse.json(
-        { error: "Unsupported file type. Please upload a PDF or DOCX." },
-        { status: 400 },
-      );
+      const mammoth = await import("mammoth");
+      const { value: html } = await mammoth.convertToHtml({ buffer });
+      if (!html.trim()) return badRequest("The DOCX file appears to be empty.");
+      result = await runClaude({
+        systemPrompt: PARSE_SYSTEM_PROMPT,
+        prompt: buildParsePrompt({ html }),
+        schema: ParseResultSchema,
+        signal: req.signal,
+      });
     }
 
-    return NextResponse.json({ text: normalizePdfText(text.trim()) });
+    return NextResponse.json({
+      resume: ensureUniqueIds(result.resume),
+      style: sanitizeStyle(result.style),
+      source: isPdf ? "pdf" : "docx",
+    });
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    console.error("parse-cv error:", message);
-    return NextResponse.json(
-      { error: `Failed to parse the file: ${message}` },
-      { status: 500 },
-    );
+    return errorResponse(err, "read the CV");
+  } finally {
+    if (workDir) await rm(workDir, { recursive: true, force: true });
   }
 }
