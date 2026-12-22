@@ -84,7 +84,7 @@ export default function EditStep({
       <div className="text-center">
         <h2 className="text-3xl font-bold text-white mb-2">Review & Edit</h2>
         <p className="text-slate-400">
-          Check what Claude changed, fine-tune anything, then preview.
+          Check what changed, fine-tune anything, then preview.
         </p>
       </div>
 

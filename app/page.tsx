@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Library as LibraryIcon, Sparkles } from "lucide-react";
 import Library from "@/components/Library";
+import ProviderLabel from "@/components/ProviderLabel";
 import Stepper from "@/components/Stepper";
 import UploadStep, { type ParsedCv } from "@/components/steps/UploadStep";
 import TailorStep from "@/components/steps/TailorStep";
@@ -87,9 +88,7 @@ export default function Home() {
             </span>
           </div>
           <div className="flex items-center gap-4">
-            <span className="text-slate-500 text-xs hidden sm:block">
-              Powered by Claude Code
-            </span>
+            <ProviderLabel className="text-slate-500 text-xs hidden sm:block" />
             <button
               type="button"
               onClick={() => setView((v) => (v === "library" ? "wizard" : "library"))}

@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
-import { ClaudeError } from "./claude";
+import { AiError } from "./errors";
 
 /** Convert any thrown error into a JSON error response. */
 export function errorResponse(err: unknown, context: string) {
-  if (err instanceof ClaudeError) {
+  if (err instanceof AiError) {
     console.error(`${context}:`, err.message);
     return NextResponse.json({ error: err.message }, { status: err.status });
   }

@@ -17,7 +17,7 @@ export interface ParsedCv {
   fileName: string;
   resume: ResumeData;
   style: ResumeStyle;
-  source: "pdf" | "docx";
+  source: "pdf" | "docx" | "pdf-text";
 }
 
 interface UploadStepProps {
@@ -29,7 +29,7 @@ interface UploadStepProps {
 const ACCEPTED = /\.(pdf|docx)$/i;
 
 /**
- * Parsing starts as soon as a file is chosen, so Claude can read the CV while
+ * Parsing starts as soon as a file is chosen, so the model can read the CV while
  * the user pastes the job description.
  */
 export default function UploadStep({
@@ -149,7 +149,7 @@ export default function UploadStep({
             <span className="w-10 h-10 border-2 border-violet-500/30 border-t-violet-400 rounded-full animate-spin" />
             <p className="text-white font-semibold">Reading {parsingName}…</p>
             <p className="text-slate-400 text-sm">
-              Claude is reading the content and layout. This usually takes
+              Reading the content and layout. This usually takes
               under a minute, so you can paste the job description meanwhile.
             </p>
           </div>

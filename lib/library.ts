@@ -35,7 +35,7 @@ const OriginalEntrySchema = z.object({
   savedAt: z.number(),
   parseVersion: z.number().default(1),
   fileName: z.string(),
-  source: z.enum(["pdf", "docx"]),
+  source: z.enum(["pdf", "docx", "pdf-text"]),
   resume: ResumeSchema,
   style: StyleSchema,
 });
@@ -45,7 +45,7 @@ const TailoredEntrySchema = z.object({
   id: z.string(),
   savedAt: z.number(),
   fileName: z.string(),
-  source: z.enum(["pdf", "docx"]),
+  source: z.enum(["pdf", "docx", "pdf-text"]),
   /** The CV as uploaded, for the "before" score and re-tailoring. */
   originalResume: ResumeSchema,
   style: StyleSchema,

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { ResumeSchema, TailorResultSchema } from "@/lib/schema";
-import { runClaude } from "@/lib/server/claude";
+import { runAi } from "@/lib/server/ai";
 import { badRequest, errorResponse } from "@/lib/server/http";
 import { buildTailorPrompt, TAILOR_SYSTEM_PROMPT } from "@/lib/server/prompts";
 import { ensureUniqueIds } from "@/lib/resume";
@@ -23,7 +23,7 @@ export async function POST(req: NextRequest) {
     }
     const { resume, jobDescription } = body.data;
 
-    const result = await runClaude({
+    const result = await runAi({
       systemPrompt: TAILOR_SYSTEM_PROMPT,
       prompt: buildTailorPrompt(resume, jobDescription),
       schema: TailorResultSchema,

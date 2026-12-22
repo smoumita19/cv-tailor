@@ -34,11 +34,16 @@ STYLE (describe what you see, as closely as the options allow)
 - skillsDisplay: "inline" for "Label: a, b" on one line, "stacked" for the label on its own line with a comma list below, "list" for one skill per line, "chips" for tags.
 - sectionHeadingStyle: "underline" (text underlined), "rule-below" (full-width line under heading), "band" (filled background), "left-bar" (vertical bar at left), "plain".
 - sections: every section in the order it appears, with the heading text exactly as printed. key is one of summary, skills, experience, education, certifications, or "extra:<id>" for an extra section. In two-column layouts set inSidebar for sections in the sidebar.
-- For a DOCX source you only get text and structure, not the rendering: infer what you can and use plain, conservative defaults for the rest (single-column, black text, dark navy accent).`;
+- For a DOCX source or text extracted from a PDF you only get text and structure, not the rendering: infer what you can and use plain, conservative defaults for the rest (single-column, black text, dark navy accent).`;
 
-export function buildParsePrompt(source: { pdfPath: string } | { html: string }) {
+export function buildParsePrompt(
+  source: { pdfPath: string } | { html: string } | { pdfText: string },
+) {
   if ("pdfPath" in source) {
     return `Read the CV in the file ${source.pdfPath} (look at every page) and return its structured content and visual style.`;
+  }
+  if ("pdfText" in source) {
+    return `Here is the text extracted from a PDF CV, page by page. Extraction can glue words together, split lines, or place a sidebar's text before or after the main column: rebuild the CV's real structure from the content. You cannot see the rendering, so use conservative style defaults. Return its structured content and visual style.\n\n<cv_text>\n${source.pdfText}\n</cv_text>`;
   }
   return `Here is a CV converted from DOCX to HTML. Return its structured content and visual style.\n\n<cv_html>\n${source.html}\n</cv_html>`;
 }

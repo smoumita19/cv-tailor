@@ -25,7 +25,7 @@ interface PreviewStepProps {
   originalResume: ResumeData;
   keywords: JobKeyword[];
   originalStyle: ResumeStyle;
-  source: "pdf" | "docx";
+  source: "pdf" | "docx" | "pdf-text";
   templateId: string;
   onTemplateChange: (id: string) => void;
   /** True when this exact version is already in the library. */
@@ -150,12 +150,12 @@ export default function PreviewStep({
         ))}
       </div>
 
-      {templateId === ORIGINAL && source === "docx" && (
+      {templateId === ORIGINAL && source !== "pdf" && (
         <div className="flex gap-2 items-start bg-amber-500/10 border border-amber-500/30 rounded-xl p-3 text-sm text-amber-300 no-print">
           <Info className="w-4 h-4 mt-0.5 shrink-0" />
-          Your CV was a DOCX, so only its structure and section order could be
-          detected, not its exact fonts and colours. Upload a PDF export for a
-          closer match.
+          {source === "docx"
+            ? "Your CV was a DOCX, so only its structure and section order could be detected, not its exact fonts and colours. Upload a PDF export for a closer match."
+            : "With Groq only the PDF's text could be read, not its look, so fonts, colours and layout use defaults. Pick a template, or use Claude Code for a closer match."}
         </div>
       )}
 

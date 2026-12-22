@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { z } from "zod";
+import { AiError as ClaudeError } from "./errors";
 
 /**
  * Thin wrapper around the Claude Code CLI in headless (`-p`) mode.
@@ -15,16 +16,6 @@ import { z } from "zod";
 const CLAUDE_BIN = process.env.CLAUDE_BIN || "claude";
 const CLAUDE_MODEL = process.env.CLAUDE_MODEL || "sonnet";
 const TIMEOUT_MS = Number(process.env.CLAUDE_TIMEOUT_MS) || 8 * 60 * 1000;
-
-export class ClaudeError extends Error {
-  constructor(
-    message: string,
-    readonly status = 502,
-  ) {
-    super(message);
-    this.name = "ClaudeError";
-  }
-}
 
 interface RunClaudeOptions<T extends z.ZodType> {
   prompt: string;
@@ -98,10 +89,14 @@ export async function runClaude<T extends z.ZodType>({
 }
 
 /** The CLI's validator doesn't resolve the draft URL zod adds, so drop it. */
-function jsonSchemaFor(schema: z.ZodType): string {
+export function jsonSchemaObject(schema: z.ZodType): Record<string, unknown> {
   const jsonSchema: Record<string, unknown> = { ...z.toJSONSchema(schema) };
   delete jsonSchema.$schema;
-  return JSON.stringify(jsonSchema);
+  return jsonSchema;
+}
+
+function jsonSchemaFor(schema: z.ZodType): string {
+  return JSON.stringify(jsonSchemaObject(schema));
 }
 
 function spawnCli(

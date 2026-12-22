@@ -18,17 +18,20 @@ Each one wants to hear it in its own words.
 - 🧾 **Real text, no tricks.** No hidden keywords or white text. The PDF has selectable text that ATS parsers can read
 - 🗂️ **Remembers your CVs.** Every upload and tailored version is saved in your browser, ready to reuse
 
-> **Early days (v0.1).** Runs on your own machine with your own Claude login. Not hosted anywhere.
+> **Early days (v0.1).** Runs on your own machine with your own Claude login or a free Groq key. Not hosted anywhere.
 
 ## Get it
 
-You need [Git](https://git-scm.com), [Node.js 20+](https://nodejs.org), Google Chrome or Microsoft Edge (for PDF export) and the [Claude Code](https://docs.claude.com/en/docs/claude-code) CLI, signed in (run `claude` once).
+You need [Git](https://git-scm.com), [Node.js 20+](https://nodejs.org), Google Chrome or Microsoft Edge (for PDF export), and one of these to do the AI part:
+
+- 🟣 **[Claude Code](https://docs.claude.com/en/docs/claude-code)**, signed in (run `claude` once). Best results: it looks at your PDF, so it can copy your layout
+- ⚡ **A [Groq](https://console.groq.com/keys) API key.** Free to start and fast. It reads your PDF as text only, so the tailored CV uses a built-in template's look instead of yours
 
 ```sh
 git clone https://github.com/smoumita19/cv-tailor.git
 cd cv-tailor
 npm install
-cp .env.example .env.local   # optional, see Settings below
+cp .env.example .env.local   # Groq users: add GROQ_API_KEY here
 npm run dev
 ```
 
@@ -54,7 +57,8 @@ Tailoring mostly moves and rewords what you already have, so **placement** is th
 
 - 🧮 These scores estimate keyword-based screening. They don't predict any specific ATS vendor's score
 - 📄 DOCX files carry structure but not looks, so colours and fonts fall back to plain defaults
-- 🔑 It uses your own Claude login through the CLI, so it's for running locally. A hosted version would need the Anthropic API instead
+- ⚡ With Groq, only your PDF's text is read, not its design, so "Original layout" falls back to plain defaults. Smaller models also follow the "don't invent anything" rules less reliably, so read the changes before you send it
+- 🔑 The Claude option uses your own login through the CLI, so it's for running locally. A hosted version would need the Anthropic API instead
 - 💾 Saved CVs live in your browser's localStorage. Clearing site data clears them
 
 ## Settings
@@ -63,6 +67,10 @@ All optional, in `.env.local`:
 
 | Variable | Default | What it does |
 |---|---|---|
+| `LLM_PROVIDER` | see below | `claude` or `groq`. If unset: Groq when `GROQ_API_KEY` is set, otherwise Claude |
+| `GROQ_API_KEY` | none | Your Groq key. Setting it switches to Groq unless `LLM_PROVIDER=claude` |
+| `GROQ_MODEL` | `openai/gpt-oss-120b` | Any Groq chat model. Ones without JSON-schema support fall back to plain JSON mode |
+| `GROQ_TIMEOUT_MS` | `180000` | Gives up on a Groq call after this long |
 | `CLAUDE_BIN` | `claude` | Path to the Claude Code CLI |
 | `CLAUDE_MODEL` | `sonnet` | Model passed to `claude --model` |
 | `CLAUDE_TIMEOUT_MS` | `480000` | Gives up on a Claude call after this long |
@@ -77,9 +85,11 @@ Want to poke around? Here's the map:
 | Path | What it does |
 |---|---|
 | `lib/server/prompts.ts` | Parse and tailor prompts, including the truthfulness rules |
+| `lib/server/ai.ts` | Picks Claude or Groq |
 | `lib/server/claude.ts` | Runs the Claude CLI headless and validates its structured output |
+| `lib/server/groq.ts` | Calls Groq's API, validates the JSON and gives the model one chance to fix it |
 | `lib/schema.ts` | Zod schemas for CV content, style and Claude's answers |
-| `app/api/parse-cv` | Reads a PDF (via Claude) or DOCX (via mammoth) |
+| `app/api/parse-cv` | Reads a PDF (Claude looks at it; for Groq its text is extracted with unpdf) or DOCX (via mammoth) |
 | `app/api/tailor-cv` | Tailors the CV to a job description |
 | `app/api/export-pdf` | Prints the preview to PDF with headless Chrome (JS off, network blocked) |
 | `lib/ats.ts` | Keyword match and placement scoring |

@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { NextRequest, NextResponse } from "next/server";
 import { ParseResultSchema } from "@/lib/schema";
+import { aiProvider, runAi } from "@/lib/server/ai";
 import { runClaude } from "@/lib/server/claude";
 import { badRequest, errorResponse } from "@/lib/server/http";
 import { buildParsePrompt, PARSE_SYSTEM_PROMPT } from "@/lib/server/prompts";
@@ -22,7 +23,9 @@ const DOCX_MIME =
  * PDF: Claude opens the file itself (it sees the rendered pages, so layout,
  *      colours and fonts can be detected, and there are no text-extraction
  *      artefacts). The file lives in a private temp dir that is deleted after.
- * DOCX: converted to HTML with mammoth; Claude infers structure from that.
+ *      With Groq (text only), the PDF's text is extracted instead, so layout,
+ *      colours and fonts fall back to defaults, as with DOCX.
+ * DOCX: converted to HTML with mammoth; the model infers structure from that.
  */
 export async function POST(req: NextRequest) {
   let workDir: string | null = null;
@@ -40,9 +43,23 @@ export async function POST(req: NextRequest) {
     }
 
     const buffer = Buffer.from(await file.arrayBuffer());
+    const provider = aiProvider();
     let result;
 
-    if (isPdf) {
+    if (isPdf && provider === "groq") {
+      const pdfText = await extractPdfText(buffer);
+      if (!pdfText) {
+        return badRequest(
+          "No text could be read from this PDF (it may be a scanned image). Try a DOCX, or a PDF exported from a word processor.",
+        );
+      }
+      result = await runAi({
+        systemPrompt: PARSE_SYSTEM_PROMPT,
+        prompt: buildParsePrompt({ pdfText }),
+        schema: ParseResultSchema,
+        signal: req.signal,
+      });
+    } else if (isPdf) {
       workDir = await mkdtemp(path.join(tmpdir(), "cv-tailor-"));
       const pdfPath = path.join(workDir, "cv.pdf");
       await writeFile(pdfPath, buffer);
@@ -58,7 +75,7 @@ export async function POST(req: NextRequest) {
       const mammoth = await import("mammoth");
       const { value: html } = await mammoth.convertToHtml({ buffer });
       if (!html.trim()) return badRequest("The DOCX file appears to be empty.");
-      result = await runClaude({
+      result = await runAi({
         systemPrompt: PARSE_SYSTEM_PROMPT,
         prompt: buildParsePrompt({ html }),
         schema: ParseResultSchema,
@@ -69,11 +86,20 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       resume: ensureUniqueIds(result.resume),
       style: sanitizeStyle(result.style),
-      source: isPdf ? "pdf" : "docx",
+      source: !isPdf ? "docx" : provider === "groq" ? "pdf-text" : "pdf",
     });
   } catch (err) {
     return errorResponse(err, "read the CV");
   } finally {
     if (workDir) await rm(workDir, { recursive: true, force: true });
   }
+}
+
+/** Plain text of every page, pages separated, or "" if the PDF has no text layer. */
+async function extractPdfText(buffer: Buffer): Promise<string> {
+  const { extractText, getDocumentProxy } = await import("unpdf");
+  const pdf = await getDocumentProxy(new Uint8Array(buffer));
+  const { text } = await extractText(pdf, { mergePages: false });
+  if (text.every((page) => !page.trim())) return "";
+  return text.map((page, i) => `--- page ${i + 1} ---\n${page.trim()}`).join("\n\n");
 }
